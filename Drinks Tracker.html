@@ -1,0 +1,2605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<title>🥃 Drinks Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overscroll-behavior:none;}
+body,#root{
+  min-height:100vh;
+  background:linear-gradient(135deg,#1a0533 0%,#0d1a3a 35%,#0a2a2a 65%,#1a0a2a 100%);
+  background-attachment:fixed;
+  font-family:'DM Sans',sans-serif;
+  transition: background 0.4s ease;
+}
+#dt-glow{
+  content:'';position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 60% 50% at 15% 15%,rgba(232,121,249,0.2) 0%,transparent 60%),
+    radial-gradient(ellipse 50% 60% at 85% 80%,rgba(56,189,248,0.18) 0%,transparent 60%),
+    radial-gradient(ellipse 45% 45% at 65% 25%,rgba(129,140,248,0.14) 0%,transparent 55%),
+    radial-gradient(ellipse 35% 35% at 40% 70%,rgba(52,211,153,0.1) 0%,transparent 50%);
+  pointer-events:none;z-index:0;
+  transition: opacity 0.4s ease;
+}
+@keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.fade-up{animation:fadeUp 0.3s ease both;}
+input,textarea{font-family:'DM Sans',sans-serif;background:transparent;}
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(232,121,249,0.3);border-radius:2px;}
+#root{position:relative;z-index:1;}
+</style>
+</head>
+<body>
+<div id="dt-glow"></div>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+const {
+  useState,
+  useEffect,
+  useCallback
+} = React;
+
+// ─── Themes ───────────────────────────────────────────────────────────────────
+const THEMES = {
+  colour: {
+    _name: "colour",
+    _bodyBg: "linear-gradient(135deg,#1a0533 0%,#0d1a3a 35%,#0a2a2a 65%,#1a0a2a 100%)",
+    _bodyGlow: true,
+    bg: "transparent",
+    bgSub: "rgba(255,255,255,0.06)",
+    bgCard: "rgba(255,255,255,0.07)",
+    bgInput: "rgba(255,255,255,0.06)",
+    border: "rgba(255,255,255,0.12)",
+    borderMid: "rgba(255,255,255,0.22)",
+    text: "#ffffff",
+    textMid: "rgba(255,255,255,0.75)",
+    textSoft: "rgba(255,255,255,0.5)",
+    textFaint: "rgba(255,255,255,0.28)",
+    accent: "#e879f9",
+    accentBg: "linear-gradient(135deg,#e879f9 0%,#818cf8 60%,#38bdf8 100%)",
+    accentFg: "#ffffff",
+    success: "#34d399",
+    successBg: "rgba(52,211,153,0.15)",
+    warn: "#fb7185",
+    warnBg: "rgba(251,113,133,0.15)",
+    warnBorder: "rgba(251,113,133,0.5)",
+    amber: "#fbbf24",
+    amberBg: "rgba(251,191,36,0.15)",
+    cardGreen: "rgba(52,211,153,0.12)",
+    cardRed: "rgba(251,113,133,0.12)",
+    cardNone: "rgba(255,255,255,0.05)",
+    glassBase: "rgba(255,255,255,0.07)",
+    glassBorder: "rgba(255,255,255,0.12)",
+    footerBg: "rgba(10,5,25,0.85)",
+    titleStyle: "iris",
+    navActive: "#e879f9",
+    navActiveBg: "rgba(232,121,249,0.1)",
+    pickerBg: "rgba(15,8,40,0.97)"
+  },
+  white: {
+    _name: "white",
+    _bodyBg: "#f5f5f7",
+    _bodyGlow: false,
+    bg: "#ffffff",
+    bgSub: "#f5f5f7",
+    bgCard: "#ffffff",
+    bgInput: "#ffffff",
+    border: "#e0e0e0",
+    borderMid: "#cccccc",
+    text: "#111111",
+    textMid: "#555555",
+    textSoft: "#888888",
+    textFaint: "#aaaaaa",
+    accent: "#111111",
+    accentBg: "#111111",
+    accentFg: "#ffffff",
+    success: "#1a7a1a",
+    successBg: "#e8f5e8",
+    warn: "#cc3300",
+    warnBg: "#fff0ec",
+    warnBorder: "#cc3300",
+    amber: "#b86800",
+    amberBg: "#fff8e0",
+    cardGreen: "#e8f5e8",
+    cardRed: "#fff0ec",
+    cardNone: "#f9f9f9",
+    glassBase: "#ffffff",
+    glassBorder: "#e0e0e0",
+    footerBg: "#ffffff",
+    titleStyle: "plain",
+    navActive: "#111111",
+    navActiveBg: "#f0f0f0",
+    pickerBg: "#ffffff"
+  },
+  dark: {
+    _name: "dark",
+    _bodyBg: "#0a0a0a",
+    _bodyGlow: false,
+    bg: "#0a0a0a",
+    bgSub: "#141414",
+    bgCard: "#1a1a1a",
+    bgInput: "#1a1a1a",
+    border: "#2a2a2a",
+    borderMid: "#3a3a3a",
+    text: "#f0f0f0",
+    textMid: "#aaaaaa",
+    textSoft: "#777777",
+    textFaint: "#555555",
+    accent: "#f0f0f0",
+    accentBg: "#f0f0f0",
+    accentFg: "#0a0a0a",
+    success: "#4aaa4a",
+    successBg: "#0a1f0a",
+    warn: "#e05050",
+    warnBg: "#1f0a0a",
+    warnBorder: "#e05050",
+    amber: "#ccaa00",
+    amberBg: "#1f1a00",
+    cardGreen: "#0a1f0a",
+    cardRed: "#1f0a0a",
+    cardNone: "#1a1a1a",
+    glassBase: "#1a1a1a",
+    glassBorder: "#2a2a2a",
+    footerBg: "#0a0a0a",
+    titleStyle: "plain",
+    navActive: "#f0f0f0",
+    navActiveBg: "#2a2a2a",
+    pickerBg: "#141414"
+  }
+};
+
+// T is set dynamically — see App()
+let T = THEMES.colour;
+
+// Helpers — theme-aware
+const glass = (extra = {}) => ({
+  background: T.glassBase || "rgba(255,255,255,0.07)",
+  backdropFilter: T._name === "colour" ? "blur(20px) saturate(160%)" : "none",
+  WebkitBackdropFilter: T._name === "colour" ? "blur(20px) saturate(160%)" : "none",
+  border: `1px solid ${T.glassBorder || T.border}`,
+  ...extra
+});
+const irisBtn = (extra = {}) => ({
+  background: T._name === "colour" ? "linear-gradient(135deg,#e879f9 0%,#818cf8 55%,#38bdf8 100%)" : T.accentBg,
+  color: T.accentFg,
+  border: "none",
+  cursor: "pointer",
+  fontFamily: T._name === "colour" ? "'Syne',sans-serif" : "inherit",
+  fontWeight: 700,
+  letterSpacing: "0.04em",
+  transition: "opacity 0.2s,transform 0.15s",
+  ...extra
+});
+const irisText = T._name === "colour" ? {
+  background: "linear-gradient(90deg,#e879f9,#818cf8,#38bdf8)",
+  WebkitBackgroundClip: "text",
+  WebkitTextFillColor: "transparent",
+  backgroundClip: "text"
+} : {
+  color: T.text
+};
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+const DRINKS = ["Scotch", "Bourbon", "Brandy", "Rum", "Beer", "Wine", "Tea/Coffee", "Non-alc"];
+const DRINK_EMOJI = {
+  Scotch: "🥃",
+  Bourbon: "🥃",
+  Brandy: "🍷",
+  Rum: "🥃",
+  Beer: "🍺",
+  Wine: "🍷",
+  "Tea/Coffee": "☕",
+  "Non-alc": "🥤"
+};
+const DRINK_COLOR = {
+  Scotch: "#fbbf24",
+  Bourbon: "#fb923c",
+  Brandy: "#f472b6",
+  Rum: "#a78bfa",
+  Beer: "#34d399",
+  Wine: "#e879f9",
+  "Tea/Coffee": "#94a3b8",
+  "Non-alc": "#38bdf8"
+};
+const SPIRIT_MIXERS = ["Neat", "On the rocks", "Soda", "Dry ginger", "Coke", "Coke No Sugar", "Pepsi Max", "Diet Solo", "Lemonade", "Not fussed"];
+const DRINK_OPTIONS = {
+  Scotch: {
+    mixer: SPIRIT_MIXERS,
+    size: ["Short", "Tall", "Not fussed"]
+  },
+  Bourbon: {
+    mixer: SPIRIT_MIXERS,
+    size: ["Short", "Tall", "Not fussed"]
+  },
+  Brandy: {
+    mixer: SPIRIT_MIXERS,
+    size: ["Short", "Tall", "Not fussed"]
+  },
+  Rum: {
+    mixer: SPIRIT_MIXERS,
+    size: ["Short", "Tall", "Not fussed"]
+  },
+  Beer: {
+    mixer: ["Carlton Draught", "VB", "Not fussed"],
+    size: ["Can", "Not fussed"]
+  },
+  Wine: {
+    mixer: ["Red", "White", "Rosé", "Sparkling", "Not fussed"],
+    size: ["Small", "Large", "Not fussed"]
+  },
+  "Tea/Coffee": {
+    mixer: ["Flat white", "Latte", "Cappuccino", "Long black", "Short black", "Tea – black", "Tea – milk", "Tea – herbal", "Not fussed"],
+    size: ["Regular", "Large", "Not fussed"]
+  },
+  "Non-alc": {
+    mixer: ["Water", "Soda", "Juice", "Coke", "Coke No Sugar", "Pepsi Max", "Diet Solo", "Lemonade", "Not fussed"],
+    size: ["Small", "Large", "Not fussed"]
+  }
+};
+const NO_MIXER = ["Neat", "On the rocks", "Not fussed", ""];
+const DEFAULT_INVENTORY = {
+  // Spirits
+  scotch_ml: {
+    label: "Scotch",
+    emoji: "🥃",
+    unit: "ml",
+    bottleSize: 700,
+    color: DRINK_COLOR.Scotch,
+    category: "spirits"
+  },
+  bourbon_ml: {
+    label: "Bourbon",
+    emoji: "🥃",
+    unit: "ml",
+    bottleSize: 700,
+    color: DRINK_COLOR.Bourbon,
+    category: "spirits"
+  },
+  brandy_ml: {
+    label: "Brandy",
+    emoji: "🍷",
+    unit: "ml",
+    bottleSize: 700,
+    color: DRINK_COLOR.Brandy,
+    category: "spirits"
+  },
+  rum_ml: {
+    label: "Rum",
+    emoji: "🥃",
+    unit: "ml",
+    bottleSize: 650,
+    color: DRINK_COLOR.Rum,
+    category: "spirits"
+  },
+  // Beer
+  beer_units: {
+    label: "Beer (Carlton/VB)",
+    emoji: "🍺",
+    unit: "units",
+    bottleSize: 1,
+    color: DRINK_COLOR.Beer,
+    category: "beer"
+  },
+  // Wine
+  wine_ml: {
+    label: "Wine",
+    emoji: "🍷",
+    unit: "ml",
+    bottleSize: 750,
+    color: DRINK_COLOR.Wine,
+    category: "wine"
+  },
+  // Mixers
+  coke_ml: {
+    label: "Coke",
+    emoji: "🥤",
+    unit: "ml",
+    bottleSize: 375,
+    color: "#6a1a1a",
+    category: "mixer"
+  },
+  coke_ns_ml: {
+    label: "Coke No Sugar",
+    emoji: "🥤",
+    unit: "ml",
+    bottleSize: 375,
+    color: "#8a1a1a",
+    category: "mixer"
+  },
+  pepsi_max_ml: {
+    label: "Pepsi Max",
+    emoji: "🥤",
+    unit: "ml",
+    bottleSize: 375,
+    color: "#1a1a6a",
+    category: "mixer"
+  },
+  diet_solo_ml: {
+    label: "Diet Solo",
+    emoji: "🥤",
+    unit: "ml",
+    bottleSize: 375,
+    color: "#6a6a00",
+    category: "mixer"
+  },
+  lemonade_ml: {
+    label: "Lemonade",
+    emoji: "🥤",
+    unit: "ml",
+    bottleSize: 1250,
+    color: "#7a7a00",
+    category: "mixer"
+  },
+  dry_ginger_ml: {
+    label: "Dry Ginger",
+    emoji: "🥤",
+    unit: "ml",
+    bottleSize: 1000,
+    color: "#7a5a00",
+    category: "mixer"
+  },
+  soda_ml: {
+    label: "Soda Water",
+    emoji: "🫧",
+    unit: "ml",
+    bottleSize: 1250,
+    color: "#2a6a8a",
+    category: "mixer"
+  },
+  water_ml: {
+    label: "Still Water",
+    emoji: "💧",
+    unit: "ml",
+    bottleSize: 1500,
+    color: "#2a6a8a",
+    category: "mixer"
+  },
+  juice_ml: {
+    label: "Juice",
+    emoji: "🧃",
+    unit: "ml",
+    bottleSize: 1500,
+    color: "#8a4a00",
+    category: "mixer"
+  },
+  // Hot drinks
+  coffee_shots: {
+    label: "Coffee shots",
+    emoji: "☕",
+    unit: "units",
+    bottleSize: 1,
+    color: "#4a3020",
+    category: "hot"
+  },
+  tea_bags: {
+    label: "Tea bags",
+    emoji: "🍵",
+    unit: "units",
+    bottleSize: 1,
+    color: "#4a4a20",
+    category: "hot"
+  },
+  milk_ml: {
+    label: "Milk",
+    emoji: "🥛",
+    unit: "ml",
+    bottleSize: 1000,
+    color: "#666666",
+    category: "hot"
+  },
+  // Ice
+  ice_g: {
+    label: "Ice",
+    emoji: "🧊",
+    unit: "g",
+    bottleSize: 3500,
+    color: "#2a7aaa",
+    category: "ice"
+  },
+  // Vessels
+  tumblers: {
+    label: "Spirits tumblers",
+    emoji: "🥃",
+    unit: "units",
+    bottleSize: 1,
+    color: "#8a5a00",
+    category: "vessel"
+  },
+  wine_glasses: {
+    label: "Wine glasses",
+    emoji: "🍷",
+    unit: "units",
+    bottleSize: 1,
+    color: "#4a1a4a",
+    category: "vessel"
+  },
+  plastic_cups: {
+    label: "Plastic long cups",
+    emoji: "🥤",
+    unit: "units",
+    bottleSize: 1,
+    color: "#1a5a2a",
+    category: "vessel"
+  },
+  pop_tops: {
+    label: "Pop tops (kids)",
+    emoji: "🧃",
+    unit: "units",
+    bottleSize: 1,
+    color: "#8a4a00",
+    category: "vessel"
+  }
+};
+function calcDeductions(drink, mixer, isFirstDrink, guestType) {
+  const d = {};
+  const SPIRIT_ML = 75,
+    MIXER_ML = 60,
+    WINE_ML = 150;
+  const isSpirit = ["Scotch", "Bourbon", "Brandy", "Rum"].includes(drink);
+  if (drink === "Scotch") {
+    d.scotch_ml = SPIRIT_ML;
+    d.ice_g = 150;
+  } else if (drink === "Bourbon") {
+    d.bourbon_ml = SPIRIT_ML;
+    d.ice_g = 150;
+  } else if (drink === "Brandy") {
+    d.brandy_ml = SPIRIT_ML;
+    d.ice_g = 100;
+  } else if (drink === "Rum") {
+    d.rum_ml = SPIRIT_ML;
+    d.ice_g = 150;
+  } else if (drink === "Beer") {
+    d.beer_units = 1;
+  } else if (drink === "Wine") {
+    d.wine_ml = WINE_ML;
+  } else if (drink === "Tea/Coffee") {
+    if (mixer?.includes("Tea")) {
+      d.tea_bags = 1;
+      if (mixer.includes("milk")) d.milk_ml = 50;
+    } else {
+      d.coffee_shots = 1;
+      if (!mixer?.includes("black")) d.milk_ml = 80;
+    }
+  } else if (drink === "Non-alc") {
+    d.ice_g = 50;
+    if (mixer) {
+      const mk = mixerToKey(mixer);
+      if (mk) d[mk] = 200;
+    }
+  }
+  if (isSpirit && mixer && !NO_MIXER.includes(mixer)) {
+    const mk = mixerToKey(mixer);
+    if (mk) d[mk] = MIXER_ML;
+  }
+  if (guestType === "kid") d.pop_tops = 1;else if (isFirstDrink) {
+    if (drink === "Wine") d.wine_glasses = 1;else if (isSpirit) d.tumblers = 1;else d.plastic_cups = 1;
+  }
+  return d;
+}
+function mixerToKey(mixer) {
+  const map = {
+    "Coke": "coke_ml",
+    "Coke No Sugar": "coke_ns_ml",
+    "Pepsi Max": "pepsi_max_ml",
+    "Diet Solo": "diet_solo_ml",
+    "Lemonade": "lemonade_ml",
+    "Dry ginger": "dry_ginger_ml",
+    "Soda": "soda_ml",
+    "Water": "water_ml",
+    "Juice": "juice_ml"
+  };
+  return map[mixer] || null;
+}
+const STORAGE_KEY = "drinks-tracker-v5"; // kept for local fallback
+
+// ─── Firebase Sync ────────────────────────────────────────────────────────────
+// PASTE YOUR firebaseConfig HERE:
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAEIGW963Nq4UsshMGCGWsnQVh5TLkJ5Es",
+  authDomain: "drinks-tracker-dcb6d.firebaseapp.com",
+  databaseURL: "https://drinks-tracker-dcb6d-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "drinks-tracker-dcb6d",
+  storageBucket: "drinks-tracker-dcb6d.firebasestorage.app",
+  messagingSenderId: "186975634279",
+  appId: "1:186975634279:web:e405647f90acf9e44325c2"
+};
+
+let db = null;
+let fbRef = null;
+let fbConnected = false;
+function initFirebase(onData) {
+  if (!FIREBASE_CONFIG || !FIREBASE_CONFIG.databaseURL) return false;
+  try {
+    if (!window._fbApp) {
+      window._fbApp = firebase.initializeApp(FIREBASE_CONFIG);
+    }
+    db = firebase.database();
+    fbRef = db.ref("drinks-tracker/state");
+    fbConnected = true;
+    // Listen for remote changes
+    fbRef.on("value", snap => {
+      const val = snap.val();
+      if (val) onData(val);
+    });
+    return true;
+  } catch (e) {
+    console.warn("Firebase init failed:", e);
+    return false;
+  }
+}
+function fbSave(state) {
+  if (!fbRef) return;
+  try {
+    fbRef.set({
+      ...state,
+      lastUpdated: Date.now()
+    });
+  } catch (e) {}
+}
+function fbReset() {
+  if (!fbRef) return;
+  try {
+    fbRef.remove();
+  } catch (e) {}
+}
+const EVENT_DURATION = 90 * 60;
+const DEFAULT_GUEST_LIST = [{
+  name: "Kid 1",
+  type: "kid"
+}, {
+  name: "Kid 2",
+  type: "kid"
+}, {
+  name: "Baby 🍼",
+  type: "baby"
+}, {
+  name: "Non-drinker 1",
+  type: "non-drinker"
+}, {
+  name: "Non-drinker 2",
+  type: "non-drinker"
+}, {
+  name: "Non-drinker 3",
+  type: "non-drinker"
+}, {
+  name: "Non-drinker 4",
+  type: "non-drinker"
+}, ...Array.from({
+  length: 31
+}, (_, i) => ({
+  name: `Guest ${i + 1}`,
+  type: "drinker"
+}))];
+const DEFAULT_STOCK = {
+  // Spirits (ml)
+  scotch_ml: 3 * 700,
+  // 3 × 700ml
+  bourbon_ml: 3 * 700,
+  // 3 × 700ml
+  brandy_ml: 3 * 700,
+  // 3 × 700ml
+  rum_ml: 1 * 650,
+  // 1 × 650ml
+  // Beer & wine
+  beer_units: 30,
+  // 30 × 375ml cans
+  wine_ml: 3 * 750,
+  // 3 × 750ml bottles
+  // Mixers (ml) — exact stock
+  coke_ml: 10 * 375 + 1250,
+  // 10 × 375ml + 1 × 1.25L
+  coke_ns_ml: 10 * 375 + 1250,
+  // 10 × 375ml + 1 × 1.25L
+  pepsi_max_ml: 20 * 375,
+  // 20 × 375ml
+  diet_solo_ml: 10 * 375,
+  // 10 × 375ml
+  lemonade_ml: 2 * 1250,
+  // 2 × 1.25L
+  dry_ginger_ml: 2 * 1000,
+  // 2 × 1L
+  soda_ml: 2 * 1250,
+  // 2 × 1.25L
+  water_ml: 6 * 1500,
+  // 6 × 1.5L
+  juice_ml: 2 * 1500,
+  // 2 × 1.5L
+  // Hot
+  coffee_shots: 40,
+  tea_bags: 20,
+  milk_ml: 2 * 1000,
+  // Ice: 4 × 3.5kg = 14kg
+  ice_g: 4 * 3500,
+  // Vessels
+  tumblers: 10,
+  wine_glasses: 12,
+  plastic_cups: 60,
+  pop_tops: 12
+};
+function makeGuests(list) {
+  return list.map((g, i) => ({
+    id: i + 1,
+    name: g.name,
+    type: g.type,
+    drinks: [],
+    lastSeen: null,
+    usual: null,
+    vesselAssigned: false
+  }));
+}
+const freshState = guestList => ({
+  guests: makeGuests(guestList || DEFAULT_GUEST_LIST),
+  log: [],
+  startTime: null,
+  pausedAt: null,
+  pausedElapsed: 0,
+  lastUpdated: Date.now(),
+  screen: "setup",
+  stock: {
+    ...DEFAULT_STOCK
+  },
+  stockConfig: {
+    ...DEFAULT_STOCK
+  },
+  plasticCupVolumeMl: 300
+});
+function loadState() {
+  try {
+    const r = localStorage.getItem(STORAGE_KEY);
+    return r ? JSON.parse(r) : null;
+  } catch {
+    return null;
+  }
+}
+function saveState(s) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      ...s,
+      lastUpdated: Date.now()
+    }));
+  } catch {}
+  fbSave(s);
+}
+
+// ─── Usual Modal ──────────────────────────────────────────────────────────────
+function UsualModal({
+  guest,
+  drink,
+  onSave,
+  onSkip
+}) {
+  const opts = DRINK_OPTIONS[drink] || {
+    mixer: ["Not fussed"],
+    size: ["Not fussed"]
+  };
+  const [mixer, setMixer] = useState(guest?.usual?.mixer || "");
+  const [size, setSize] = useState(guest?.usual?.size || "");
+  const pill = (val, current, set, color) => /*#__PURE__*/React.createElement("button", {
+    key: val,
+    onClick: () => set(current === val ? "" : val),
+    style: {
+      background: current === val ? color : "rgba(255,255,255,0.07)",
+      color: current === val ? "#fff" : "rgba(255,255,255,0.6)",
+      border: `1px solid ${current === val ? color : "rgba(255,255,255,0.15)"}`,
+      borderRadius: 20,
+      padding: "5px 10px",
+      fontSize: 11,
+      cursor: "pointer",
+      fontWeight: current === val ? 700 : 400,
+      margin: "3px 3px 0 0",
+      whiteSpace: "nowrap",
+      transition: "all 0.15s"
+    }
+  }, val);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      inset: 0,
+      background: "rgba(0,0,0,0.4)",
+      zIndex: 300,
+      display: "flex",
+      alignItems: "flex-end",
+      justifyContent: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "rgba(15,8,35,0.95)",
+      backdropFilter: "blur(40px)",
+      WebkitBackdropFilter: "blur(40px)",
+      borderTop: "2px solid #e879f9",
+      borderRadius: "16px 16px 0 0",
+      padding: "20px 16px 32px",
+      width: "100%",
+      maxWidth: 480,
+      fontFamily: "'DM Sans',sans-serif",
+      color: T.text,
+      boxShadow: "0 -20px 60px rgba(232,121,249,0.15)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: T.text,
+      fontWeight: 700,
+      letterSpacing: 1,
+      marginBottom: 4
+    }
+  }, DRINK_EMOJI[drink], " SAVE THEIR USUAL?"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: T.textSoft,
+      marginBottom: 16
+    }
+  }, guest.name, " \xB7 ", drink), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 9,
+      color: T.textFaint,
+      letterSpacing: 1,
+      marginBottom: 6
+    }
+  }, "MIXER / STYLE"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexWrap: "wrap"
+    }
+  }, opts.mixer.map(v => pill(v, mixer, setMixer, DRINK_COLOR[drink])))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 18
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 9,
+      color: T.textFaint,
+      letterSpacing: 1,
+      marginBottom: 6
+    }
+  }, "SIZE / STRENGTH"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexWrap: "wrap"
+    }
+  }, opts.size.map(v => pill(v, size, setSize, DRINK_COLOR[drink])))), (mixer || size) && /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "rgba(232,121,249,0.1)",
+      border: "1px solid rgba(232,121,249,0.25)",
+      borderRadius: 8,
+      padding: "8px 12px",
+      marginBottom: 14,
+      fontSize: 12
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: T.textSoft
+    }
+  }, "Saving: "), /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: T.text,
+      fontWeight: 700
+    }
+  }, [drink, mixer, size].filter(Boolean).join(" · "))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: onSkip,
+    style: {
+      flex: 1,
+      background: T.bgSub,
+      border: `1px solid ${T.border}`,
+      color: T.textMid,
+      borderRadius: 8,
+      padding: "11px",
+      fontSize: 12,
+      cursor: "pointer"
+    }
+  }, "Skip"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => onSave({
+      drink,
+      mixer: mixer || "Not fussed",
+      size: size || "Not fussed"
+    }),
+    style: {
+      ...irisBtn({
+        flex: 2,
+        borderRadius: 8,
+        padding: "11px",
+        fontSize: 12
+      })
+    }
+  }, "\u2713 Save usual"))));
+}
+
+// ─── Confirm Modal ────────────────────────────────────────────────────────────
+function ConfirmModal({
+  message,
+  onConfirm,
+  onCancel
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      inset: 0,
+      background: "rgba(0,0,0,0.4)",
+      zIndex: 200,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "rgba(15,8,35,0.95)",
+      backdropFilter: "blur(40px)",
+      WebkitBackdropFilter: "blur(40px)",
+      border: "1px solid rgba(232,121,249,0.3)",
+      borderRadius: 14,
+      padding: 24,
+      maxWidth: 300,
+      width: "90%",
+      textAlign: "center",
+      fontFamily: "'DM Sans',sans-serif",
+      boxShadow: "0 20px 60px rgba(0,0,0,0.8),0 0 40px rgba(232,121,249,0.1)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 13,
+      color: T.text,
+      marginBottom: 20,
+      lineHeight: 1.5
+    }
+  }, message), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: onCancel,
+    style: {
+      flex: 1,
+      background: "rgba(255,255,255,0.06)",
+      border: "1px solid rgba(255,255,255,0.15)",
+      color: T.textMid,
+      borderRadius: 8,
+      padding: "10px",
+      fontSize: 12,
+      cursor: "pointer"
+    }
+  }, "Cancel"), /*#__PURE__*/React.createElement("button", {
+    onClick: onConfirm,
+    style: {
+      flex: 1,
+      background: T.warn,
+      color: "#fff",
+      border: "none",
+      borderRadius: 8,
+      padding: "10px",
+      fontSize: 12,
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, "Confirm"))));
+}
+
+// ─── Setup Screen ─────────────────────────────────────────────────────────────
+function SetupScreen({
+  onLaunch
+}) {
+  const [rows, setRows] = useState(DEFAULT_GUEST_LIST.map(g => ({
+    ...g
+  })));
+  const [bulkText, setBulkText] = useState("");
+  const [bulkMode, setBulkMode] = useState(false);
+  const typeColor = {
+    drinker: "#555555",
+    "non-drinker": "#1a5a2a",
+    kid: "#2a4a8a",
+    baby: "#7a3a6a"
+  };
+  const typeLabel = {
+    drinker: "🍸",
+    "non-drinker": "🚫",
+    kid: "👶",
+    baby: "🍼"
+  };
+  const typeOrder = ["drinker", "non-drinker", "kid", "baby"];
+  const cycletype = i => {
+    const o = typeOrder;
+    setRows(r => r.map((row, idx) => idx === i ? {
+      ...row,
+      type: o[(o.indexOf(row.type) + 1) % o.length]
+    } : row));
+  };
+  const updateName = (i, val) => setRows(r => r.map((row, idx) => idx === i ? {
+    ...row,
+    name: val
+  } : row));
+  const addRow = () => setRows(r => [...r, {
+    name: "",
+    type: "drinker"
+  }]);
+  const removeRow = i => setRows(r => r.filter((_, idx) => idx !== i));
+  const applyBulk = () => {
+    const lines = bulkText.split("\n").map(l => l.trim()).filter(Boolean);
+    if (!lines.length) return;
+    setRows(lines.map(name => ({
+      name,
+      type: "drinker"
+    })));
+    setBulkMode(false);
+    setBulkText("");
+  };
+  const counts = {
+    drinker: rows.filter(r => r.type === "drinker").length,
+    "non-drinker": rows.filter(r => r.type === "non-drinker").length,
+    kid: rows.filter(r => r.type === "kid").length,
+    baby: rows.filter(r => r.type === "baby").length
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      minHeight: "100vh",
+      background: "transparent",
+      color: T.text,
+      fontFamily: "'DM Sans',sans-serif",
+      maxWidth: 480,
+      margin: "0 auto",
+      padding: "0 0 100px",
+      position: "relative",
+      zIndex: 1
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...glass(),
+      borderBottom: "1px solid rgba(255,255,255,0.1)",
+      padding: "16px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 18,
+      fontWeight: 800,
+      ...irisText,
+      fontFamily: "'Syne',sans-serif",
+      letterSpacing: "0.02em"
+    }
+  }, "\uD83E\uDD43 Event Setup"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: T.textSoft,
+      marginTop: 2
+    }
+  }, "Sunday Lunch \xB7 Configure guest list"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      marginTop: 12
+    }
+  }, [{
+    l: "Drinkers",
+    v: counts.drinker,
+    c: T.text
+  }, {
+    l: "Non-alc",
+    v: counts["non-drinker"],
+    c: T.success
+  }, {
+    l: "Kids",
+    v: counts.kid,
+    c: "#2a4a8a"
+  }, {
+    l: "Total",
+    v: rows.length,
+    c: T.text
+  }].map(({
+    l,
+    v,
+    c
+  }) => /*#__PURE__*/React.createElement("div", {
+    key: l,
+    style: {
+      textAlign: "center",
+      flex: 1,
+      background: T.bg,
+      borderRadius: 8,
+      padding: "8px 4px",
+      border: `1px solid ${T.border}`
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 18,
+      fontWeight: 700,
+      color: c
+    }
+  }, v), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 9,
+      color: T.textSoft
+    }
+  }, l))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "12px 12px 0"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setBulkMode(!bulkMode),
+    style: {
+      flex: 1,
+      background: bulkMode ? "linear-gradient(135deg,#e879f9,#818cf8)" : "rgba(255,255,255,0.06)",
+      color: "#fff",
+      border: "1px solid rgba(255,255,255,0.15)",
+      borderRadius: 8,
+      padding: "8px",
+      fontSize: 11,
+      cursor: "pointer",
+      fontWeight: 700
+    }
+  }, bulkMode ? "✕ Cancel" : "📋 Paste name list"), /*#__PURE__*/React.createElement("button", {
+    onClick: addRow,
+    style: {
+      flex: 1,
+      background: "rgba(255,255,255,0.06)",
+      color: "#fff",
+      border: "1px solid rgba(255,255,255,0.15)",
+      borderRadius: 8,
+      padding: "8px",
+      fontSize: 11,
+      cursor: "pointer",
+      fontWeight: 700
+    }
+  }, "+ Add guest")), bulkMode && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: T.textSoft,
+      marginBottom: 6
+    }
+  }, "One name per line \u2014 all added as drinkers, change type after"), /*#__PURE__*/React.createElement("textarea", {
+    value: bulkText,
+    onChange: e => setBulkText(e.target.value),
+    placeholder: "Anna\nJames\nSophia\n...",
+    style: {
+      width: "100%",
+      minHeight: 100,
+      background: T.bgInput,
+      color: T.text,
+      border: `1px solid ${T.accent}`,
+      borderRadius: 8,
+      padding: "8px",
+      fontSize: 12,
+      fontFamily: "inherit",
+      boxSizing: "border-box",
+      resize: "vertical"
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: applyBulk,
+    style: {
+      ...irisBtn({
+        marginTop: 6,
+        width: "100%",
+        borderRadius: 8,
+        padding: "10px",
+        fontSize: 12
+      })
+    }
+  }, "Apply (", bulkText.split("\n").filter(l => l.trim()).length, " names)")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 9,
+      color: T.textFaint,
+      marginBottom: 6,
+      letterSpacing: 1
+    }
+  }, "TAP ICON TO CYCLE TYPE \xB7 TAP NAME TO EDIT"), rows.map((row, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      ...glass({
+        borderRadius: 8,
+        padding: "8px 10px",
+        marginBottom: 6
+      })
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => cycletype(i),
+    style: {
+      width: 28,
+      height: 28,
+      borderRadius: "50%",
+      background: typeColor[row.type] + "33",
+      border: `1.5px solid ${typeColor[row.type]}`,
+      fontSize: 14,
+      cursor: "pointer",
+      flexShrink: 0,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      boxShadow: `0 0 8px ${typeColor[row.type]}44`
+    }
+  }, typeLabel[row.type]), /*#__PURE__*/React.createElement("input", {
+    value: row.name,
+    onChange: e => updateName(i, e.target.value),
+    style: {
+      flex: 1,
+      background: "transparent",
+      color: T.text,
+      border: "none",
+      outline: "none",
+      fontSize: 13,
+      fontFamily: "inherit"
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => removeRow(i),
+    style: {
+      background: "transparent",
+      border: "none",
+      color: T.textFaint,
+      fontSize: 16,
+      cursor: "pointer",
+      padding: "0 4px"
+    }
+  }, "\u2715")))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      bottom: 0,
+      left: "50%",
+      transform: "translateX(-50%)",
+      width: "100%",
+      maxWidth: 480,
+      background: T.footerBg,
+      backdropFilter: T._name === "colour" ? "blur(20px)" : "none",
+      WebkitBackdropFilter: T._name === "colour" ? "blur(20px)" : "none",
+      borderTop: `1px solid ${T.border}`,
+      padding: "12px 16px"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => onLaunch(rows),
+    disabled: !rows.length,
+    style: {
+      ...irisBtn({
+        borderRadius: 10,
+        padding: "14px",
+        fontSize: 14,
+        width: "100%"
+      }),
+      opacity: rows.length ? 1 : 0.4,
+      cursor: rows.length ? "pointer" : "default",
+      letterSpacing: "0.08em"
+    }
+  }, "\uD83D\uDE80 Launch Event (", rows.length, " guests)")));
+}
+
+// ─── Inventory Tab ────────────────────────────────────────────────────────────
+function InventoryTab({
+  state,
+  setState
+}) {
+  const [editMode, setEditMode] = useState(false);
+  const [draft, setDraft] = useState({});
+  const [cupVolume, setCupVolume] = useState(state.plasticCupVolumeMl || 300);
+  const startEdit = () => {
+    const d = {};
+    Object.keys(DEFAULT_INVENTORY).forEach(k => {
+      const cfg = DEFAULT_INVENTORY[k];
+      const totalMl = state.stockConfig[k] || 0;
+      d[k] = cfg.unit === "ml" || cfg.unit === "g" ? Math.round(totalMl / cfg.bottleSize) : totalMl;
+    });
+    setDraft(d);
+    setEditMode(true);
+  };
+  const applyStocktake = () => {
+    const newConfig = {};
+    const newStock = {};
+    Object.keys(DEFAULT_INVENTORY).forEach(k => {
+      const cfg = DEFAULT_INVENTORY[k];
+      const qty = Number(draft[k]) || 0;
+      const totalUnits = cfg.unit === "ml" || cfg.unit === "g" ? qty * cfg.bottleSize : qty;
+      newConfig[k] = totalUnits;
+      const used = (state.stockConfig[k] || 0) - (state.stock[k] || 0);
+      newStock[k] = Math.max(totalUnits - used, 0);
+    });
+    setState(s => ({
+      ...s,
+      stockConfig: newConfig,
+      stock: newStock,
+      plasticCupVolumeMl: cupVolume,
+      lastUpdated: Date.now()
+    }));
+    setEditMode(false);
+  };
+  const categories = [{
+    id: "spirits",
+    label: "🥃 Spirits"
+  }, {
+    id: "beer",
+    label: "🍺 Beer"
+  }, {
+    id: "wine",
+    label: "🍷 Wine"
+  }, {
+    id: "mixer",
+    label: "🥤 Mixers"
+  }, {
+    id: "hot",
+    label: "☕ Hot drinks"
+  }, {
+    id: "ice",
+    label: "🧊 Ice"
+  }, {
+    id: "vessel",
+    label: "🥃 Vessels"
+  }];
+  const pct = key => {
+    const total = state.stockConfig[key] || 1;
+    const remaining = state.stock[key] || 0;
+    return Math.min(Math.round(remaining / total * 100), 100);
+  };
+  const fmtRemaining = key => {
+    const cfg = DEFAULT_INVENTORY[key];
+    const rem = state.stock[key] || 0;
+    if (cfg.unit === "ml") return `${Math.round(rem / cfg.bottleSize * 10) / 10} btl (${rem}ml)`;
+    if (cfg.unit === "g") return `${(rem / 1000).toFixed(1)}kg`;
+    return `${rem} units`;
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "12px 12px 20px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: T.textSoft,
+      letterSpacing: 1,
+      fontWeight: 600
+    }
+  }, "LIVE INVENTORY"), /*#__PURE__*/React.createElement("button", {
+    onClick: editMode ? applyStocktake : startEdit,
+    style: {
+      background: editMode ? "linear-gradient(135deg,#e879f9,#818cf8)" : "rgba(255,255,255,0.08)",
+      color: "#fff",
+      border: editMode ? "none" : "1px solid rgba(255,255,255,0.18)",
+      borderRadius: 8,
+      padding: "6px 14px",
+      fontSize: 11,
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, editMode ? "✓ Save stocktake" : "📦 Stocktake")), editMode && /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...glass({
+        borderRadius: 10,
+        padding: 12,
+        marginBottom: 16
+      })
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: T.text,
+      fontWeight: 700,
+      marginBottom: 10,
+      letterSpacing: 1
+    }
+  }, "STOCKTAKE \u2014 enter quantities on hand"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 9,
+      color: T.textSoft,
+      marginBottom: 4
+    }
+  }, "PLASTIC CUP VOLUME (ml)"), /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    value: cupVolume,
+    onChange: e => setCupVolume(Number(e.target.value)),
+    style: {
+      background: "rgba(255,255,255,0.06)",
+      color: T.text,
+      border: "1px solid rgba(255,255,255,0.18)",
+      borderRadius: 6,
+      padding: "6px 10px",
+      fontSize: 13,
+      width: 100,
+      fontFamily: "inherit"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 10,
+      color: T.textSoft,
+      marginLeft: 8
+    }
+  }, "ml per cup")), categories.map(cat => {
+    const items = Object.entries(DEFAULT_INVENTORY).filter(([, v]) => v.category === cat.id);
+    if (!items.length) return null;
+    return /*#__PURE__*/React.createElement("div", {
+      key: cat.id,
+      style: {
+        marginBottom: 12
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 9,
+        color: T.textSoft,
+        letterSpacing: 1,
+        marginBottom: 6
+      }
+    }, cat.label.toUpperCase()), items.map(([key, cfg]) => /*#__PURE__*/React.createElement("div", {
+      key: key,
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        marginBottom: 6
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 11,
+        color: cfg.color,
+        width: 120,
+        flexShrink: 0
+      }
+    }, cfg.emoji, " ", cfg.label), /*#__PURE__*/React.createElement("input", {
+      type: "number",
+      min: "0",
+      value: draft[key] || 0,
+      onChange: e => setDraft(d => ({
+        ...d,
+        [key]: e.target.value
+      })),
+      style: {
+        width: 60,
+        background: "rgba(255,255,255,0.06)",
+        color: T.text,
+        border: "1px solid rgba(255,255,255,0.18)",
+        borderRadius: 6,
+        padding: "4px 8px",
+        fontSize: 13,
+        fontFamily: "inherit"
+      }
+    }), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 10,
+        color: T.textFaint
+      }
+    }, cfg.unit === "ml" ? `× ${cfg.bottleSize}ml` : cfg.unit === "g" ? `× ${cfg.bottleSize}g` : "units", (cfg.unit === "ml" || cfg.unit === "g") && draft[key] ? ` = ${Number(draft[key] || 0) * cfg.bottleSize}${cfg.unit}` : ""))));
+  })), !editMode && categories.map(cat => {
+    const items = Object.entries(DEFAULT_INVENTORY).filter(([, v]) => v.category === cat.id);
+    if (!items.length) return null;
+    const hasStock = items.some(([k]) => (state.stockConfig[k] || 0) > 0);
+    if (!hasStock) return null;
+    return /*#__PURE__*/React.createElement("div", {
+      key: cat.id,
+      style: {
+        marginBottom: 16
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 9,
+        color: T.textSoft,
+        letterSpacing: 1,
+        marginBottom: 8,
+        fontWeight: 600
+      }
+    }, cat.label.toUpperCase()), items.filter(([k]) => (state.stockConfig[k] || 0) > 0).map(([key, cfg]) => {
+      const p = pct(key);
+      const low = p < 20;
+      const mid = p < 50;
+      return /*#__PURE__*/React.createElement("div", {
+        key: key,
+        style: {
+          marginBottom: 10
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          display: "flex",
+          justifyContent: "space-between",
+          marginBottom: 3
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 11,
+          color: low ? T.warn : cfg.color,
+          fontWeight: 600
+        }
+      }, cfg.emoji, " ", cfg.label, low ? " ⚠" : ""), /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontSize: 10,
+          color: low ? T.warn : mid ? T.amber : T.textSoft
+        }
+      }, fmtRemaining(key))), /*#__PURE__*/React.createElement("div", {
+        style: {
+          background: "rgba(255,255,255,0.1)",
+          borderRadius: 4,
+          height: 6
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          width: `${p}%`,
+          height: "100%",
+          borderRadius: 4,
+          background: low ? T.warn : mid ? T.amber : cfg.color,
+          transition: "width 0.4s"
+        }
+      })));
+    }));
+  }), !editMode && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 8,
+      ...glass({
+        borderRadius: 10,
+        padding: 12
+      })
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: T.textSoft,
+      marginBottom: 8,
+      letterSpacing: 1,
+      fontWeight: 600
+    }
+  }, "VESSELS IN USE"), [{
+    k: "tumblers",
+    label: "Spirits tumblers in use"
+  }, {
+    k: "wine_glasses",
+    label: "Wine glasses in use"
+  }, {
+    k: "plastic_cups",
+    label: "Plastic cups handed out"
+  }, {
+    k: "pop_tops",
+    label: "Pop tops used"
+  }].map(({
+    k,
+    label
+  }) => {
+    const used = (state.stockConfig[k] || 0) - (state.stock[k] || 0);
+    const total = state.stockConfig[k] || 0;
+    return /*#__PURE__*/React.createElement("div", {
+      key: k,
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        marginBottom: 6,
+        fontSize: 11
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        color: T.textMid
+      }
+    }, label), /*#__PURE__*/React.createElement("span", {
+      style: {
+        color: T.text,
+        fontWeight: 700
+      }
+    }, used, " / ", total));
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 8,
+      fontSize: 10,
+      color: T.textFaint
+    }
+  }, "Cups/glasses one-per-guest \xB7 pop tops per drink")));
+}
+
+// ─── Main App ─────────────────────────────────────────────────────────────────
+function App() {
+  const [state, setState] = useState(() => loadState() || freshState());
+  const [view, setView] = useState("grid");
+  const [selectedGuest, setSelectedGuest] = useState(null);
+  const [editingName, setEditingName] = useState(null);
+  const [nameInput, setNameInput] = useState("");
+  const [flash, setFlash] = useState(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [confirm, setConfirm] = useState(null);
+  const [usualModal, setUsualModal] = useState(null);
+  const [syncStatus, setSyncStatus] = useState("local"); // "local"|"connected"|"syncing"
+  const [themeName, setThemeName] = useState(() => localStorage.getItem("dt-theme") || "colour");
+  T = THEMES[themeName] || THEMES.colour;
+
+  // Apply body background when theme changes
+  useEffect(() => {
+    document.body.style.background = T._bodyBg;
+    document.body.style.backgroundAttachment = "fixed";
+    document.getElementById("dt-glow").style.display = T._bodyGlow ? "block" : "none";
+    localStorage.setItem("dt-theme", themeName);
+  }, [themeName]);
+  const cycleTheme = () => {
+    const order = ["colour", "white", "dark"];
+    setThemeName(t => order[(order.indexOf(t) + 1) % order.length]);
+  };
+  const themeIcon = {
+    "colour": "🌈",
+    "white": "☀️",
+    "dark": "🌙"
+  }[themeName];
+
+  // Persist locally + Firebase on every state change
+  useEffect(() => {
+    saveState(state);
+  }, [state]);
+
+  // Local storage cross-tab sync (fallback)
+  useEffect(() => {
+    const fn = e => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try {
+          const r = JSON.parse(e.newValue);
+          setState(l => r.lastUpdated > l.lastUpdated ? r : l);
+        } catch {}
+      }
+    };
+    window.addEventListener("storage", fn);
+    return () => window.removeEventListener("storage", fn);
+  }, []);
+
+  // Firebase init — live sync across all phones
+  useEffect(() => {
+    const ok = initFirebase(remoteState => {
+      setState(local => {
+        if (remoteState.lastUpdated > (local.lastUpdated || 0)) {
+          setSyncStatus("syncing");
+          setTimeout(() => setSyncStatus("connected"), 600);
+          return remoteState;
+        }
+        return local;
+      });
+    });
+    if (ok) setSyncStatus("connected");
+  }, []);
+  useEffect(() => {
+    if (!state.startTime) return;
+    const tick = () => {
+      if (state.pausedAt) setElapsed(state.pausedElapsed);else setElapsed(state.pausedElapsed + Math.floor((Date.now() - state.startTime) / 1000));
+    };
+    tick();
+    const iv = setInterval(tick, 1000);
+    return () => clearInterval(iv);
+  }, [state.startTime, state.pausedAt, state.pausedElapsed]);
+  const launchEvent = guestList => {
+    const s = {
+      ...freshState(guestList),
+      screen: "event"
+    };
+    setState(s);
+    saveState(s);
+  };
+  const startTimer = () => setState(s => ({
+    ...s,
+    startTime: Date.now(),
+    pausedAt: null,
+    pausedElapsed: 0
+  }));
+  const pauseTimer = () => setState(s => ({
+    ...s,
+    pausedAt: Date.now(),
+    pausedElapsed: s.pausedElapsed + Math.floor((Date.now() - s.startTime) / 1000),
+    startTime: Date.now()
+  }));
+  const resumeTimer = () => setState(s => ({
+    ...s,
+    startTime: Date.now(),
+    pausedAt: null
+  }));
+  const resetTimer = () => setConfirm({
+    message: "Reset the timer? Drink records kept.",
+    onConfirm: () => {
+      setState(s => ({
+        ...s,
+        startTime: null,
+        pausedAt: null,
+        pausedElapsed: 0
+      }));
+      setConfirm(null);
+    }
+  });
+  const resetAll = () => setConfirm({
+    message: "Reset all drink records? Guest names, usuals and stock levels kept.",
+    onConfirm: () => {
+      setState(s => {
+        const newGuests = s.guests.map(g => ({
+          ...g,
+          drinks: [],
+          lastSeen: null,
+          vesselAssigned: false
+        }));
+        return {
+          ...s,
+          guests: newGuests,
+          log: [],
+          stock: {
+            ...s.stockConfig
+          },
+          startTime: null,
+          pausedAt: null,
+          pausedElapsed: 0,
+          lastUpdated: Date.now()
+        };
+      });
+      setConfirm(null);
+    }
+  });
+  const goToSetup = () => setConfirm({
+    message: "Go back to setup? All drink data will be cleared.",
+    onConfirm: () => {
+      const s = freshState();
+      setState(s);
+      saveState(s);
+      fbReset();
+      setConfirm(null);
+    }
+  });
+  const addDrink = useCallback((guestId, drink) => {
+    const now = Date.now();
+    setState(s => {
+      const guest = s.guests.find(g => g.id === guestId);
+      if (!guest) return s;
+      const isFirstDrink = guest.drinks.length === 0;
+      const mixer = guest.usual?.drink === drink ? guest.usual.mixer : undefined;
+      const deductions = calcDeductions(drink, mixer, isFirstDrink, guest.type);
+      const newStock = {
+        ...s.stock
+      };
+      Object.entries(deductions).forEach(([k, v]) => {
+        if (newStock[k] !== undefined) newStock[k] = Math.max((newStock[k] || 0) - v, 0);
+      });
+      const guests = s.guests.map(g => g.id === guestId ? {
+        ...g,
+        drinks: [...g.drinks, {
+          drink,
+          time: now,
+          deductions
+        }],
+        lastSeen: now,
+        vesselAssigned: isFirstDrink ? true : g.vesselAssigned
+      } : g);
+      const logGuest = guests.find(g => g.id === guestId);
+      const log = [{
+        guestId,
+        guestName: logGuest.name,
+        drink,
+        time: now,
+        deductions
+      }, ...s.log].slice(0, 200);
+      return {
+        ...s,
+        guests,
+        log,
+        stock: newStock,
+        lastUpdated: now
+      };
+    });
+    setFlash(guestId);
+    setTimeout(() => setFlash(null), 600);
+    setSelectedGuest(null);
+    setTimeout(() => setUsualModal({
+      guestId,
+      drink
+    }), 300);
+  }, []);
+  const saveUsual = (guestId, usual) => {
+    setState(s => {
+      const guest = s.guests.find(g => g.id === guestId);
+      if (!guest || !guest.drinks.length) return {
+        ...s,
+        guests: s.guests.map(g => g.id === guestId ? {
+          ...g,
+          usual
+        } : g),
+        lastUpdated: Date.now()
+      };
+      const lastDrink = guest.drinks[guest.drinks.length - 1];
+      const isFirst = guest.drinks.length === 1;
+      const oldDeductions = lastDrink.deductions || {};
+      const newDeductions = calcDeductions(lastDrink.drink, usual.mixer, isFirst, guest.type);
+      const newStock = {
+        ...s.stock
+      };
+      Object.entries(oldDeductions).forEach(([k, v]) => {
+        if (newStock[k] !== undefined) newStock[k] = Math.min((newStock[k] || 0) + v, s.stockConfig[k] || 9999);
+      });
+      Object.entries(newDeductions).forEach(([k, v]) => {
+        if (newStock[k] !== undefined) newStock[k] = Math.max((newStock[k] || 0) - v, 0);
+      });
+      const guests = s.guests.map(g => g.id === guestId ? {
+        ...g,
+        usual,
+        drinks: [...g.drinks.slice(0, -1), {
+          ...lastDrink,
+          deductions: newDeductions
+        }]
+      } : g);
+      return {
+        ...s,
+        guests,
+        stock: newStock,
+        lastUpdated: Date.now()
+      };
+    });
+    setUsualModal(null);
+  };
+  const clearUsual = guestId => setState(s => ({
+    ...s,
+    guests: s.guests.map(g => g.id === guestId ? {
+      ...g,
+      usual: null
+    } : g),
+    lastUpdated: Date.now()
+  }));
+  const undoLast = guestId => {
+    setState(s => {
+      const guest = s.guests.find(g => g.id === guestId);
+      if (!guest || !guest.drinks.length) return s;
+      const lastDrink = guest.drinks[guest.drinks.length - 1];
+      const deductions = lastDrink.deductions || {};
+      const newStock = {
+        ...s.stock
+      };
+      Object.entries(deductions).forEach(([k, v]) => {
+        if (newStock[k] !== undefined) newStock[k] = Math.min((newStock[k] || 0) + v, s.stockConfig[k] || 9999);
+      });
+      const guests = s.guests.map(g => g.id === guestId ? {
+        ...g,
+        drinks: g.drinks.slice(0, -1),
+        vesselAssigned: g.drinks.length > 1
+      } : g);
+      return {
+        ...s,
+        guests,
+        stock: newStock,
+        lastUpdated: Date.now()
+      };
+    });
+  };
+  const saveName = id => {
+    if (!nameInput.trim()) {
+      setEditingName(null);
+      return;
+    }
+    setState(s => ({
+      ...s,
+      guests: s.guests.map(g => g.id === id ? {
+        ...g,
+        name: nameInput.trim()
+      } : g),
+      lastUpdated: Date.now()
+    }));
+    setEditingName(null);
+  };
+  if (state.screen === "setup") return /*#__PURE__*/React.createElement(SetupScreen, {
+    onLaunch: launchEvent
+  });
+  const drinkers = state.guests.filter(g => g.type === "drinker");
+  const totalDrinks = state.guests.reduce((a, g) => a + g.drinks.length, 0);
+  const needsDrink = drinkers.filter(g => g.drinks.length < 3).sort((a, b) => a.drinks.length - b.drinks.length);
+  const served3 = drinkers.filter(g => g.drinks.length >= 3).length;
+  const isPaused = !!state.pausedAt;
+  const timeWarning = elapsed > EVENT_DURATION * 0.78;
+  const formatTime = ts => new Date(ts).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+  const formatElapsed = s => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
+  const usualTag = usual => {
+    if (!usual) return null;
+    return [usual.drink, usual.mixer !== "Not fussed" ? usual.mixer : null, usual.size !== "Not fussed" ? usual.size : null].filter(Boolean).join(" · ");
+  };
+  const lowStockItems = Object.entries(DEFAULT_INVENTORY).filter(([k]) => {
+    const total = state.stockConfig[k] || 0;
+    if (total === 0) return false;
+    return (state.stock[k] || 0) / total < 0.2;
+  });
+  const guestCard = g => {
+    const count = g.drinks.length;
+    const isSelected = selectedGuest === g.id;
+    const isFlashing = flash === g.id;
+    const urgent = g.type === "drinker" && count === 0 && state.startTime;
+    if (g.type === "baby") return /*#__PURE__*/React.createElement("div", {
+      key: g.id,
+      style: {
+        ...glass({
+          borderRadius: 10,
+          padding: "10px 8px",
+          minHeight: 80,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          alignItems: "center"
+        })
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 20
+      }
+    }, "\uD83C\uDF7C"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 10,
+        color: T.textSoft,
+        marginTop: 4
+      }
+    }, g.name), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 9,
+        color: T.textFaint
+      }
+    }, "self-sufficient"));
+    let bg = T.cardNone;
+    if (isFlashing) bg = T.cardGreen;else if (count >= 3) bg = T.cardGreen;else if (urgent) bg = T.cardRed;
+    const usual = usualTag(g.usual);
+    return /*#__PURE__*/React.createElement("div", {
+      key: g.id,
+      onClick: () => setSelectedGuest(isSelected ? null : g.id),
+      style: {
+        ...glass({
+          borderRadius: 10,
+          padding: "10px 8px",
+          cursor: "pointer",
+          transition: "all 0.2s",
+          position: "relative",
+          minHeight: 80,
+          background: bg,
+          border: `1px solid ${isSelected ? "#e879f9" : urgent ? "rgba(251,113,133,0.6)" : count >= 3 ? "rgba(52,211,153,0.4)" : "rgba(255,255,255,0.1)"}`
+        })
+      }
+    }, editingName === g.id ? /*#__PURE__*/React.createElement("input", {
+      autoFocus: true,
+      value: nameInput,
+      onChange: e => setNameInput(e.target.value),
+      onBlur: () => saveName(g.id),
+      onKeyDown: e => e.key === "Enter" && saveName(g.id),
+      onClick: e => e.stopPropagation(),
+      style: {
+        width: "100%",
+        background: "rgba(232,121,249,0.1)",
+        color: T.text,
+        border: "1px solid rgba(232,121,249,0.5)",
+        borderRadius: 4,
+        padding: "2px 4px",
+        fontSize: 12,
+        marginBottom: 4
+      }
+    }) : /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 11,
+        color: count >= 3 ? T.success : urgent ? T.warn : T.text,
+        fontWeight: 600,
+        marginBottom: 3,
+        lineHeight: 1.2
+      },
+      onDoubleClick: e => {
+        e.stopPropagation();
+        setEditingName(g.id);
+        setNameInput(g.name);
+      }
+    }, g.name, g.type === "kid" && " 👶", g.type === "non-drinker" && " 🚫"), usual && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 9,
+        color: DRINK_COLOR[g.usual.drink],
+        marginBottom: 3,
+        fontStyle: "italic",
+        opacity: 0.9
+      }
+    }, "\u2605 ", usual), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: 3,
+        flexWrap: "wrap",
+        marginBottom: 3
+      }
+    }, [0, 1, 2].map(i => {
+      const d = g.drinks[i];
+      return /*#__PURE__*/React.createElement("div", {
+        key: i,
+        style: {
+          width: 16,
+          height: 16,
+          borderRadius: "50%",
+          background: d ? DRINK_COLOR[d.drink] : T.border,
+          border: `1px solid ${d ? DRINK_COLOR[d.drink] : T.borderMid}`,
+          fontSize: 8,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "#fff"
+        }
+      }, d ? DRINK_EMOJI[d.drink] : "");
+    }), g.drinks.length > 3 && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 9,
+        color: T.textSoft,
+        lineHeight: "16px"
+      }
+    }, "+", g.drinks.length - 3)), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 10,
+        color: T.textSoft
+      }
+    }, count, " drink", count !== 1 ? "s" : "", g.lastSeen && ` · ${formatTime(g.lastSeen)}`));
+  };
+  const usualGuest = usualModal ? state.guests.find(g => g.id === usualModal.guestId) : null;
+  const pickerGuest = selectedGuest ? state.guests.find(g => g.id === selectedGuest) : null;
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      minHeight: "100vh",
+      background: "transparent",
+      fontFamily: "'DM Sans',sans-serif",
+      color: T.text,
+      maxWidth: 480,
+      margin: "0 auto",
+      padding: "0 0 80px",
+      position: "relative",
+      zIndex: 1
+    }
+  }, confirm && /*#__PURE__*/React.createElement(ConfirmModal, {
+    message: confirm.message,
+    onConfirm: confirm.onConfirm,
+    onCancel: () => setConfirm(null)
+  }), usualModal && usualGuest && /*#__PURE__*/React.createElement(UsualModal, {
+    guest: usualGuest,
+    drink: usualModal.drink,
+    onSave: usual => saveUsual(usualModal.guestId, usual),
+    onSkip: () => setUsualModal(null)
+  }), selectedGuest && pickerGuest && /*#__PURE__*/React.createElement("div", {
+    onClick: () => setSelectedGuest(null),
+    style: {
+      position: "fixed",
+      inset: 0,
+      zIndex: 150,
+      background: "rgba(0,0,0,0.6)",
+      backdropFilter: "blur(6px)",
+      WebkitBackdropFilter: "blur(6px)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: "0 24px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    onClick: e => e.stopPropagation(),
+    style: {
+      width: "100%",
+      maxWidth: 400,
+      background: "rgba(15,8,40,0.95)",
+      backdropFilter: "blur(40px)",
+      WebkitBackdropFilter: "blur(40px)",
+      border: "1px solid rgba(232,121,249,0.35)",
+      borderRadius: 20,
+      padding: 20,
+      boxShadow: "0 20px 60px rgba(0,0,0,0.8),0 0 40px rgba(232,121,249,0.15)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 16,
+      paddingBottom: 12,
+      borderBottom: "1px solid rgba(255,255,255,0.1)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 16,
+      fontWeight: 700,
+      color: "#fff",
+      fontFamily: "'Syne',sans-serif"
+    }
+  }, pickerGuest.name), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: T.textSoft,
+      marginTop: 2
+    }
+  }, pickerGuest.drinks.length, " drink", pickerGuest.drinks.length !== 1 ? "s" : "", " so far", pickerGuest.usual && /*#__PURE__*/React.createElement("span", {
+    style: {
+      marginLeft: 8,
+      color: DRINK_COLOR[pickerGuest.usual.drink],
+      fontStyle: "italic"
+    }
+  }, "\u2605 usual: ", [pickerGuest.usual.drink, pickerGuest.usual.mixer !== "Not fussed" ? pickerGuest.usual.mixer : null, pickerGuest.usual.size !== "Not fussed" ? pickerGuest.usual.size : null].filter(Boolean).join(" · ")))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10,
+      marginBottom: 12
+    }
+  }, DRINKS.map(d => /*#__PURE__*/React.createElement("button", {
+    key: d,
+    onClick: () => addDrink(pickerGuest.id, d),
+    style: {
+      background: DRINK_COLOR[d] + "22",
+      color: "#fff",
+      border: `1.5px solid ${DRINK_COLOR[d]}66`,
+      borderRadius: 12,
+      padding: "14px 8px",
+      fontSize: 13,
+      cursor: "pointer",
+      fontWeight: 700,
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      gap: 4,
+      transition: "all 0.15s"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 22
+    }
+  }, DRINK_EMOJI[d]), /*#__PURE__*/React.createElement("span", null, d)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 8
+    }
+  }, pickerGuest.drinks.length > 0 && /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      undoLast(pickerGuest.id);
+      setSelectedGuest(null);
+    },
+    style: {
+      background: "rgba(251,113,133,0.1)",
+      color: "#fb7185",
+      border: "1px solid rgba(251,113,133,0.3)",
+      borderRadius: 10,
+      padding: "10px",
+      fontSize: 12,
+      cursor: "pointer",
+      fontWeight: 600
+    }
+  }, "\u21A9 Undo last drink"), pickerGuest.usual && /*#__PURE__*/React.createElement("button", {
+    onClick: e => {
+      e.stopPropagation();
+      setUsualModal({
+        guestId: pickerGuest.id,
+        drink: pickerGuest.usual.drink,
+        editOnly: true
+      });
+      setSelectedGuest(null);
+    },
+    style: {
+      background: "rgba(251,191,36,0.1)",
+      color: "#fbbf24",
+      border: "1px solid rgba(251,191,36,0.3)",
+      borderRadius: 10,
+      padding: "10px",
+      fontSize: 12,
+      cursor: "pointer",
+      fontWeight: 600
+    }
+  }, "\u270E Edit usual"), pickerGuest.usual && /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      clearUsual(pickerGuest.id);
+      setSelectedGuest(null);
+    },
+    style: {
+      background: "rgba(255,255,255,0.04)",
+      color: T.textFaint,
+      border: "1px solid rgba(255,255,255,0.1)",
+      borderRadius: 10,
+      padding: "8px",
+      fontSize: 11,
+      cursor: "pointer"
+    }
+  }, "\u2715 Clear usual"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setSelectedGuest(null),
+    style: {
+      background: "transparent",
+      color: T.textSoft,
+      border: "none",
+      padding: "8px",
+      fontSize: 12,
+      cursor: "pointer"
+    }
+  }, "\u2715 Cancel")))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...glass(),
+      borderBottom: "1px solid rgba(255,255,255,0.1)",
+      padding: "12px 16px",
+      position: "sticky",
+      top: 0,
+      zIndex: 50
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 16,
+      fontWeight: 800,
+      ...irisText,
+      fontFamily: T._name === "colour" ? "'Syne',sans-serif" : "inherit",
+      letterSpacing: "0.02em"
+    }
+  }, "\uD83E\uDD43 Drinks Tracker"), /*#__PURE__*/React.createElement("button", {
+    onClick: cycleTheme,
+    title: "Cycle theme",
+    style: {
+      background: "transparent",
+      border: `1px solid ${T.border}`,
+      borderRadius: 20,
+      padding: "2px 8px",
+      fontSize: 13,
+      cursor: "pointer",
+      color: T.textSoft,
+      lineHeight: 1.4
+    }
+  }, themeIcon)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: T.textSoft,
+      display: "flex",
+      alignItems: "center",
+      gap: 5
+    }
+  }, "Sunday Lunch \xB7 ", state.guests.length, " guests", /*#__PURE__*/React.createElement("span", {
+    style: {
+      display: "inline-block",
+      width: 6,
+      height: 6,
+      borderRadius: "50%",
+      background: syncStatus === "connected" ? "#34d399" : syncStatus === "syncing" ? "#fbbf24" : "#fb7185",
+      boxShadow: syncStatus === "connected" ? "0 0 6px #34d399" : syncStatus === "syncing" ? "0 0 6px #fbbf24" : "none",
+      transition: "all 0.4s"
+    },
+    title: syncStatus === "connected" ? "Live sync active" : syncStatus === "syncing" ? "Syncing..." : "Local only — add Firebase config"
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 9,
+      color: syncStatus === "connected" ? "#34d399" : syncStatus === "syncing" ? "#fbbf24" : "rgba(251,113,133,0.8)"
+    }
+  }, syncStatus === "connected" ? "live" : syncStatus === "syncing" ? "syncing..." : "local only"))), /*#__PURE__*/React.createElement("div", null, !state.startTime ? /*#__PURE__*/React.createElement("button", {
+    onClick: startTimer,
+    style: {
+      ...irisBtn({
+        borderRadius: 8,
+        padding: "8px 16px",
+        fontSize: 12
+      })
+    }
+  }, "\u25B6 Start") : /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "right"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 20,
+      fontWeight: 700,
+      color: isPaused ? T.textSoft : timeWarning ? T.warn : T.text
+    }
+  }, formatElapsed(elapsed), isPaused && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 10,
+      color: T.warn,
+      marginLeft: 4
+    }
+  }, "PAUSED")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 9,
+      color: T.textSoft
+    }
+  }, "/ 90:00")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 4
+    }
+  }, isPaused ? /*#__PURE__*/React.createElement("button", {
+    onClick: resumeTimer,
+    style: {
+      background: "rgba(52,211,153,0.15)",
+      color: "#34d399",
+      border: "1px solid rgba(52,211,153,0.4)",
+      borderRadius: 6,
+      padding: "3px 8px",
+      fontSize: 10,
+      cursor: "pointer",
+      fontWeight: 700
+    }
+  }, "\u25B6") : /*#__PURE__*/React.createElement("button", {
+    onClick: pauseTimer,
+    style: {
+      background: "rgba(255,255,255,0.08)",
+      color: T.textMid,
+      border: "1px solid rgba(255,255,255,0.18)",
+      borderRadius: 6,
+      padding: "3px 8px",
+      fontSize: 10,
+      cursor: "pointer"
+    }
+  }, "\u23F8"), /*#__PURE__*/React.createElement("button", {
+    onClick: resetTimer,
+    style: {
+      background: "rgba(251,113,133,0.12)",
+      color: "#fb7185",
+      border: "1px solid rgba(251,113,133,0.35)",
+      borderRadius: 6,
+      padding: "3px 8px",
+      fontSize: 10,
+      cursor: "pointer"
+    }
+  }, "\u21BA"))))), lowStockItems.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 8,
+      background: "rgba(251,113,133,0.12)",
+      border: "1px solid rgba(251,113,133,0.4)",
+      borderRadius: 6,
+      padding: "5px 10px",
+      fontSize: 10,
+      backdropFilter: "blur(8px)"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: T.warn,
+      fontWeight: 700
+    }
+  }, "\u26A0 LOW: "), /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: T.text
+    }
+  }, lowStockItems.map(([, cfg]) => cfg.label).join(", "))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr 1fr 1fr",
+      gap: 8,
+      marginTop: 10
+    }
+  }, [{
+    label: "Total drinks",
+    val: totalDrinks
+  }, {
+    label: "Had 3+",
+    val: `${served3}/${drinkers.length}`
+  }, {
+    label: "Need drink",
+    val: needsDrink.filter(g => g.drinks.length === 0).length
+  }, {
+    label: "Need top-up",
+    val: needsDrink.filter(g => g.drinks.length > 0).length
+  }].map(({
+    label,
+    val
+  }) => /*#__PURE__*/React.createElement("div", {
+    key: label,
+    style: {
+      ...glass({
+        borderRadius: 8
+      }),
+      padding: "6px 8px",
+      textAlign: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 16,
+      fontWeight: 700,
+      color: T.text
+    }
+  }, val), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 8,
+      color: T.textSoft,
+      lineHeight: 1.2
+    }
+  }, label))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      borderBottom: "1px solid rgba(255,255,255,0.1)",
+      background: "rgba(0,0,0,0.2)"
+    }
+  }, [["grid", "👥"], ["log", "📋"], ["stats", "📊"], ["inv", "📦"]].map(([v, label]) => /*#__PURE__*/React.createElement("button", {
+    key: v,
+    onClick: () => setView(v),
+    style: {
+      flex: 1,
+      background: view === v ? T.navActiveBg : "transparent",
+      border: "none",
+      borderBottom: view === v ? `2px solid ${T.navActive}` : "2px solid transparent",
+      color: view === v ? T.navActive : T.textFaint,
+      padding: "10px 0",
+      fontSize: 13,
+      fontWeight: 700,
+      cursor: "pointer",
+      fontFamily: T._name === "colour" ? "'Syne',sans-serif" : "inherit"
+    }
+  }, label, v === "inv" && lowStockItems.length > 0 ? /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: T.warn,
+      fontSize: 9,
+      marginLeft: 2
+    }
+  }, "!") : null))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "12px 12px 0"
+    }
+  }, view === "grid" && /*#__PURE__*/React.createElement(React.Fragment, null, needsDrink.length > 0 && state.startTime && /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "rgba(251,113,133,0.12)",
+      border: "1px solid rgba(251,113,133,0.4)",
+      borderRadius: 8,
+      padding: "8px 12px",
+      marginBottom: 12,
+      fontSize: 11,
+      backdropFilter: "blur(8px)"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: T.warn,
+      fontWeight: 700
+    }
+  }, "\u26A0 Needs attention: "), /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: T.text
+    }
+  }, needsDrink.slice(0, 5).map(g => g.name).join(", "), needsDrink.length > 5 && ` +${needsDrink.length - 5} more`)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr 1fr",
+      gap: 8
+    }
+  }, state.guests.map(guestCard))), view === "log" && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: T.textSoft,
+      marginBottom: 8
+    }
+  }, "Most recent first \xB7 ", state.log.length, " entries"), state.log.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: T.textFaint,
+      textAlign: "center",
+      marginTop: 40,
+      fontSize: 12
+    }
+  }, "No drinks logged yet"), state.log.map((entry, i) => {
+    const guest = state.guests.find(g => g.id === entry.guestId);
+    const usual = guest?.usual ? usualTag(guest.usual) : null;
+    const ded = entry.deductions || {};
+    const dedStr = Object.entries(ded).filter(([k]) => !k.includes("vessel") && !k.includes("glass") && !k.includes("cup") && !k.includes("pop")).map(([k, v]) => `${DEFAULT_INVENTORY[k]?.label || k}: ${v}${DEFAULT_INVENTORY[k]?.unit || ""}`).join(", ");
+    return /*#__PURE__*/React.createElement("div", {
+      key: i,
+      style: {
+        padding: "8px 10px",
+        borderBottom: "1px solid rgba(255,255,255,0.07)"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center"
+      }
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
+      style: {
+        color: T.text,
+        fontSize: 12,
+        fontWeight: 600
+      }
+    }, entry.guestName), /*#__PURE__*/React.createElement("span", {
+      style: {
+        marginLeft: 8,
+        fontSize: 11,
+        fontWeight: 700,
+        color: DRINK_COLOR[entry.drink]
+      }
+    }, DRINK_EMOJI[entry.drink], " ", entry.drink)), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 10,
+        color: T.textSoft
+      }
+    }, formatTime(entry.time))), dedStr && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 9,
+        color: T.textFaint,
+        marginTop: 2
+      }
+    }, "\u2193 ", dedStr), usual && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 9,
+        color: T.textSoft,
+        marginTop: 1,
+        fontStyle: "italic"
+      }
+    }, "\u2605 usual: ", usual));
+  })), view === "stats" && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: T.textSoft,
+      marginBottom: 12,
+      letterSpacing: 1,
+      fontWeight: 600
+    }
+  }, "CONSUMPTION SUMMARY"), DRINKS.map(d => {
+    const count = state.guests.reduce((a, g) => a + g.drinks.filter(x => x.drink === d).length, 0);
+    if (!count) return null;
+    return /*#__PURE__*/React.createElement("div", {
+      key: d,
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        padding: "8px 0",
+        borderBottom: `1px solid ${T.border}`
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 12,
+        color: DRINK_COLOR[d],
+        fontWeight: 700
+      }
+    }, DRINK_EMOJI[d], " ", d), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 12,
+        color: T.textMid
+      }
+    }, count, " served"));
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 16,
+      ...glass({
+        borderRadius: 10,
+        padding: 12
+      })
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: T.textSoft,
+      marginBottom: 8,
+      letterSpacing: 1,
+      fontWeight: 600
+    }
+  }, "USUALS ON FILE"), state.guests.filter(g => g.usual).length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: T.textFaint
+    }
+  }, "None saved yet"), state.guests.filter(g => g.usual).map(g => /*#__PURE__*/React.createElement("div", {
+    key: g.id,
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      marginBottom: 6,
+      fontSize: 11
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: T.textMid
+    }
+  }, g.name), /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: DRINK_COLOR[g.usual.drink],
+      fontStyle: "italic"
+    }
+  }, "\u2605 ", usualTag(g.usual))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 16,
+      ...glass({
+        borderRadius: 10,
+        padding: 12
+      })
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: T.textSoft,
+      marginBottom: 8,
+      letterSpacing: 1,
+      fontWeight: 600
+    }
+  }, "GUEST PROGRESS"), [0, 1, 2, 3].map(n => {
+    const c = n === 3 ? drinkers.filter(g => g.drinks.length >= 3).length : drinkers.filter(g => g.drinks.length === n).length;
+    return /*#__PURE__*/React.createElement("div", {
+      key: n,
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        marginBottom: 6
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 11,
+        color: n >= 3 ? T.success : n === 0 ? T.warn : T.textMid
+      }
+    }, ["No drinks yet", "Had 1", "Had 2", "Had 3+"][n]), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 11,
+        fontWeight: 700,
+        color: T.text
+      }
+    }, c, " guests"));
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8,
+      marginTop: 16
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: resetAll,
+    style: {
+      flex: 1,
+      background: "rgba(251,113,133,0.1)",
+      border: "1px solid rgba(251,113,133,0.35)",
+      color: "#fb7185",
+      borderRadius: 8,
+      padding: "10px",
+      fontSize: 11,
+      cursor: "pointer"
+    }
+  }, "\u21BA Reset drinks"), /*#__PURE__*/React.createElement("button", {
+    onClick: goToSetup,
+    style: {
+      flex: 1,
+      background: "rgba(255,255,255,0.06)",
+      border: "1px solid rgba(255,255,255,0.15)",
+      color: T.textMid,
+      borderRadius: 8,
+      padding: "10px",
+      fontSize: 11,
+      cursor: "pointer"
+    }
+  }, "\u2190 Setup"))), view === "inv" && /*#__PURE__*/React.createElement(InventoryTab, {
+    state: state,
+    setState: setState
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      bottom: 0,
+      left: "50%",
+      transform: "translateX(-50%)",
+      width: "100%",
+      maxWidth: 480,
+      background: "rgba(10,5,25,0.8)",
+      backdropFilter: "blur(20px)",
+      WebkitBackdropFilter: "blur(20px)",
+      borderTop: "1px solid rgba(255,255,255,0.08)",
+      padding: "8px 16px",
+      fontSize: 9,
+      color: T.textFaint,
+      textAlign: "center"
+    }
+  }, "Share URL with helpers \xB7 syncs every 4s \xB7 double-tap name to edit"));
+}
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(App));
+</script>
+</body>
+</html>
